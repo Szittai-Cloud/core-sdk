@@ -38,16 +38,16 @@ is local, not a substitute for authorization.
 
 Capability credentials use the `Bearer v1.<base64url>` RPC authorization
 metadata value, where the base64url payload is 32 cryptographically random
-bytes without padding. Tokens are opaque: the server stores only a hash and
-associates each token with a finite set of scopes and an expiry. Initial scopes
+bytes without padding. Tokens are opaque: engines store only a hash and
+associate each token with a finite set of scopes and an expiry. Initial scopes
 are `backup.volumes.read` (ListVolumes), `backup.disk-layout.read`
 (GetDiskLayout), `backup.snapshots.create` (CreateSnapshot),
 `backup.snapshots.delete` (DeleteSnapshot), `backup.extents.read`
 (GetChangedExtents), `backup.blocks.read` (StreamBlocks), and
-`core.events.subscribe` (SubscribeEvents).
-Tokens are issued and revoked only by a separately authenticated local
-provisioning path; no issuer or token store is implemented yet. Do not send
-tokens over non-local or unauthenticated transports.
+`core.events.subscribe` (SubscribeEvents). Token issuance and revocation
+belong to a separately authenticated local provisioning path; this SDK defines
+no remote token-issuance RPC. Do not send tokens over non-local or
+unauthenticated transports.
 RPC failures use `google.rpc.Code`; `ErrorDetail` carries optional structured
 context. Event payload types remain owned by each versioned core API. The
 initial backup contract is intentionally alpha and will need transport and
