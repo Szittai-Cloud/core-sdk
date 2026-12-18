@@ -18,13 +18,33 @@ consumer applications call them through these same public contracts.
 ## Contracts
 
 Protocol definitions are under [`proto/`](proto/). Packages use explicit
-versions such as `v1alpha1`; generated language bindings and the stable
-capability-token format will be added only with tested contracts.
+versions such as `v1alpha1`. Generated Go bindings are under [`gen/go/`](gen/go/)
+and are regenerated with `buf generate` from the repository root. Install the
+pinned generators with:
 
-Local transports are Unix domain sockets on Linux/macOS and named pipes on
-Windows. Implementations must also enforce operating-system ACLs. Capability
-credentials travel through authenticated RPC metadata and must be narrowly
-scoped; this repository does not yet define a token wire format or issuer.
+```sh
+go install github.com/bufbuild/buf/cmd/buf@v1.50.0
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1
+buf generate
+```
+
+Local transports use the default endpoint
+`$XDG_RUNTIME_DIR/szittai/backup-core.sock` on Unix-like systems and
+`\\.\pipe\szittai.backup-core.v1` on Windows. The client may accept an explicit
+endpoint override. Servers must restrict access with operating-system ACLs;
+the transport is local, not a substitute for authorization.
+
+Capability credentials use the `Bearer v1.<base64url>` RPC authorization
+metadata value, where the base64url payload is 32 cryptographically random
+bytes without padding. Tokens are opaque: the server stores only a hash and
+associates each token with a finite set of scopes and an expiry. Initial scopes
+are `backup.volumes.read`, `backup.disk-layout.read`,
+`backup.snapshots.create`, `backup.snapshots.delete`,
+`backup.extents.read`, `backup.blocks.read`, and `core.events.subscribe`.
+Tokens are issued and revoked only by a separately authenticated local
+provisioning path; no issuer or token store is implemented yet. Do not send
+tokens over non-local or unauthenticated transports.
 RPC failures use `google.rpc.Code`; `ErrorDetail` carries optional structured
 context. Event payload types remain owned by each versioned core API. The
 initial backup contract is intentionally alpha and will need transport and
@@ -32,8 +52,8 @@ Windows integration tests before consumers rely on it.
 
 ## Status
 
-Initial public protobuf contracts are being established. No generated SDK,
-socket discovery helper, or capability-token implementation is available yet.
+The protobuf contracts and Go bindings are available. IPC client helpers and
+capability-token issuance/validation are not implemented.
 
 ## License
 
