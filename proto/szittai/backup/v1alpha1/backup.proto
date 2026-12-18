@@ -86,6 +86,8 @@ message StreamBlocksResponse {
 }
 
 message GetDiskLayoutRequest {
+  // Platform-defined disk identifier. On Windows this is "PhysicalDriveN",
+  // for example "PhysicalDrive0".
   string disk_id = 1;
 }
 
@@ -94,6 +96,7 @@ message GetDiskLayoutResponse {
 }
 
 message DiskLayout {
+  // The identifier passed in GetDiskLayoutRequest.
   string disk_id = 1;
   PartitionStyle partition_style = 2;
   uint64 size_bytes = 3;

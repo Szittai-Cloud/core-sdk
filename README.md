@@ -30,18 +30,21 @@ buf generate
 ```
 
 Local transports use the default endpoint
-`$XDG_RUNTIME_DIR/szittai/backup-core.sock` on Unix-like systems and
+`/var/run/szittai/backup-core.sock` on Unix-like systems and
 `\\.\pipe\szittai.backup-core.v1` on Windows. The client may accept an explicit
-endpoint override. Servers must restrict access with operating-system ACLs;
-the transport is local, not a substitute for authorization.
+local endpoint override. Servers must restrict access with operating-system
+ACLs; Unix socket parent directories must not be world-writable. The transport
+is local, not a substitute for authorization.
 
 Capability credentials use the `Bearer v1.<base64url>` RPC authorization
 metadata value, where the base64url payload is 32 cryptographically random
 bytes without padding. Tokens are opaque: the server stores only a hash and
 associates each token with a finite set of scopes and an expiry. Initial scopes
-are `backup.volumes.read`, `backup.disk-layout.read`,
-`backup.snapshots.create`, `backup.snapshots.delete`,
-`backup.extents.read`, `backup.blocks.read`, and `core.events.subscribe`.
+are `backup.volumes.read` (ListVolumes), `backup.disk-layout.read`
+(GetDiskLayout), `backup.snapshots.create` (CreateSnapshot),
+`backup.snapshots.delete` (DeleteSnapshot), `backup.extents.read`
+(GetChangedExtents), `backup.blocks.read` (StreamBlocks), and
+`core.events.subscribe` (SubscribeEvents).
 Tokens are issued and revoked only by a separately authenticated local
 provisioning path; no issuer or token store is implemented yet. Do not send
 tokens over non-local or unauthenticated transports.

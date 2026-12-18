@@ -743,8 +743,10 @@ func (x *StreamBlocksResponse) GetAllocated() bool {
 }
 
 type GetDiskLayoutRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DiskId        string                 `protobuf:"bytes,1,opt,name=disk_id,json=diskId,proto3" json:"disk_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Platform-defined disk identifier. On Windows this is "PhysicalDriveN",
+	// for example "PhysicalDrive0".
+	DiskId        string `protobuf:"bytes,1,opt,name=disk_id,json=diskId,proto3" json:"disk_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -831,11 +833,12 @@ func (x *GetDiskLayoutResponse) GetLayout() *DiskLayout {
 }
 
 type DiskLayout struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	DiskId         string                 `protobuf:"bytes,1,opt,name=disk_id,json=diskId,proto3" json:"disk_id,omitempty"`
-	PartitionStyle PartitionStyle         `protobuf:"varint,2,opt,name=partition_style,json=partitionStyle,proto3,enum=szittai.backup.v1alpha1.PartitionStyle" json:"partition_style,omitempty"`
-	SizeBytes      uint64                 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	Partitions     []*Partition           `protobuf:"bytes,4,rep,name=partitions,proto3" json:"partitions,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The identifier passed in GetDiskLayoutRequest.
+	DiskId         string         `protobuf:"bytes,1,opt,name=disk_id,json=diskId,proto3" json:"disk_id,omitempty"`
+	PartitionStyle PartitionStyle `protobuf:"varint,2,opt,name=partition_style,json=partitionStyle,proto3,enum=szittai.backup.v1alpha1.PartitionStyle" json:"partition_style,omitempty"`
+	SizeBytes      uint64         `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	Partitions     []*Partition   `protobuf:"bytes,4,rep,name=partitions,proto3" json:"partitions,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
