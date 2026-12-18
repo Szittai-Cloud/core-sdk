@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+package szittai.backup.v1alpha1;
+
+option go_package = "github.com/szittai-cloud/core-sdk/gen/go/szittai/backup/v1alpha1;backupv1alpha1";
+
+import "google/protobuf/timestamp.proto";
+
+service BackupCoreService {
+  rpc ListVolumes(ListVolumesRequest) returns (ListVolumesResponse);
+  rpc CreateSnapshot(CreateSnapshotRequest) returns (CreateSnapshotResponse);
+  rpc DeleteSnapshot(DeleteSnapshotRequest) returns (DeleteSnapshotResponse);
+  rpc GetChangedExtents(GetChangedExtentsRequest) returns (GetChangedExtentsResponse);
+  rpc StreamBlocks(StreamBlocksRequest) returns (stream StreamBlocksResponse);
+  rpc GetDiskLayout(GetDiskLayoutRequest) returns (GetDiskLayoutResponse);
+}
+
+message ListVolumesRequest {}
+
+message ListVolumesResponse {
+  repeated Volume volumes = 1;
+}
+
+message Volume {
+  // Opaque identifier stable for the lifetime of this core daemon.
+  string volume_id = 1;
+  string filesystem = 2;
+  uint64 size_bytes = 3;
+  uint32 logical_sector_size = 4;
+}
+
+message CreateSnapshotRequest {
+  string volume_id = 1;
+  // If true, coordinate with supported application writers or fail explicitly.
+  bool application_consistent = 2;
+}
+
+message CreateSnapshotResponse {
+  string snapshot_id = 1;
+  string volume_id = 2;
+  string generation_id = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message DeleteSnapshotRequest {
+  string snapshot_id = 1;
+}
+
+message DeleteSnapshotResponse {}
+
+message GetChangedExtentsRequest {
+  string volume_id = 1;
+  string generation_id = 2;
+  uint64 start_offset = 3;
+  // Must be greater than zero. next_offset is the cursor for the next page.
+  uint32 max_entries = 4;
+}
+
+message GetChangedExtentsResponse {
+  repeated Extent extents = 1;
+  uint64 next_offset = 2;
+  bool done = 3;
+}
+
+message Extent {
+  uint64 offset = 1;
+  uint64 length = 2;
+}
+
+message StreamBlocksRequest {
+  string volume_id = 1;
+  string snapshot_id = 2;
+  uint64 offset = 3;
+  // Must be greater than zero. Chunks cover this range in offset order.
+  uint64 length = 4;
+}
+
+message StreamBlocksResponse {
+  uint64 offset = 1;
+  uint64 length = 2;
+  // Empty when allocated is false; otherwise its length equals length.
+  bytes data = 3;
+  // Unallocated ranges are represented explicitly so consumers can preserve
+  // sparse layout without reading or storing zero-filled blocks.
+  bool allocated = 4;
+}
+
+message GetDiskLayoutRequest {
+  string disk_id = 1;
+}
+
+message GetDiskLayoutResponse {
+  DiskLayout layout = 1;
+}
+
+message DiskLayout {
+  string disk_id = 1;
+  PartitionStyle partition_style = 2;
+  uint64 size_bytes = 3;
+  repeated Partition partitions = 4;
+}
+
+enum PartitionStyle {
+  PARTITION_STYLE_UNSPECIFIED = 0;
+  PARTITION_STYLE_MBR = 1;
+  PARTITION_STYLE_GPT = 2;
+}
+
+message Partition {
+  uint32 number = 1;
+  uint64 offset = 2;
+  uint64 size = 3;
+  string type_guid = 4;
+  string unique_guid = 5;
+  uint32 mbr_type = 6;
+  bool bootable = 7;
+}

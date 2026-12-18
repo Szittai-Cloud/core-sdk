@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package szittai.core.v1alpha1;
+
+option go_package = "github.com/szittai-cloud/core-sdk/gen/go/szittai/core/v1alpha1;corev1alpha1";
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+import "google/rpc/code.proto";
+
+// Attach to gRPC error details; the gRPC status remains authoritative.
+message ErrorDetail {
+  google.rpc.Code code = 1;
+  string message = 2;
+  string request_id = 3;
+}
+
+message SubscribeEventsRequest {
+  repeated string sources = 1;
+  repeated string types = 2;
+}
+
+// Payload types are defined by the emitting core's versioned protobuf API.
+message CoreEvent {
+  string event_id = 1;
+  string source = 2;
+  string type = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+  google.protobuf.Any payload = 5;
+}
+
+service CoreEventsService {
+  rpc SubscribeEvents(SubscribeEventsRequest) returns (stream SubscribeEventsResponse);
+}
+
+message SubscribeEventsResponse {
+  CoreEvent event = 1;
+}
