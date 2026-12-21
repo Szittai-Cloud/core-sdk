@@ -53,51 +53,86 @@ context. Event payload types remain owned by each versioned core API. The
 initial backup contract is intentionally alpha and will need transport and
 Windows integration tests before consumers rely on it.
 
-## Proposed Linux storage contract
+## Linux storage contract design
 
-This section is a design proposal, not an implemented or finalized API. The
-existing `Volume` and `StreamBlocks` messages describe a block-addressed image;
-they cannot represent a ZFS filesystem dataset or a Btrfs subvolume as a raw
-snapshot device. Do not interpret discovery as a promise of snapshot or read
+The semantics below are a design, not an implemented API. They require new,
+versioned protobuf messages; they do not extend the existing RPCs. `Volume`
+and `StreamBlocks` describe a block-addressed image, not a ZFS filesystem
+dataset or Btrfs subvolume. Discovery alone does not promise snapshot or read
 support.
 
-- Add typed discovery for block volumes and filesystem datasets without
-  changing the meaning of the existing block RPCs. Discovery should cover
-  unmounted resources where the backend permits it and report incomplete
-  enumeration or probing errors rather than silently presenting a partial
-  inventory. The implementation must document its namespace, permissions,
-  supported backends, and exclusions.
-- Return opaque resource IDs stable for the daemon lifetime while the resource
-  remains identifiable. Backend IDs such as filesystem UUIDs or dataset GUIDs
-  need collision and device-reuse handling; a mount path, device name, or
-  major/minor number alone is not a sufficient identity. Detect ambiguity and
-  fail instead of selecting the wrong resource. IDs are not a promise of
-  persistence across daemon restarts or replacement resources.
-- Report snapshot and read capabilities per resource and reject unsupported
-  operations explicitly. Specify the requested consistency level and fail if
-  it cannot be provided. Discovery and capability information may change, so
-  snapshot creation must revalidate the target and its capabilities.
-- LVM snapshots can provide a block-image source when an eligible logical
-  volume and sufficient snapshot storage are available. Reads must use the
-  snapshot, not the live origin; exhaustion, invalidation, or read errors must
-  fail the operation. Snapshot creation, ownership, cleanup, and recovery after
-  interruption need a defined lifecycle before implementation.
-- Btrfs subvolume and ZFS filesystem snapshots require a separate
-  filesystem-oriented read contract. That contract must define snapshot-bound
-  traversal and data reads, object identity, metadata, sparse files, links,
-  mount boundaries, errors, and pagination before consumers rely on it.
-  Their backing devices must not be presented as equivalent snapshot images.
-- Until trustworthy CBT is available, a block-image full scan covers the
-  complete snapshot byte range; unknown allocation must be treated as data.
-  A filesystem full scan traverses the complete selected snapshot under the
-  filesystem read contract. Incomplete pages, stale identities, invalid
-  snapshots, and read failures must never be reported as a successful scan.
-  A fallback cannot run from a live source merely because snapshots are
-  unavailable.
+### Resources and snapshots
 
-The precise discovery, snapshot, and filesystem-read messages, feature
-negotiation, and pagination semantics remain to be designed and versioned.
-No proposed behavior in this section extends the current protobuf contract.
+- Discover block volumes and filesystem datasets as distinct resource kinds.
+  Include unmounted resources where the backend permits it; enumeration and
+  probing errors must not be presented as a complete inventory. Document the
+  discovery namespace, permissions, backends, and exclusions.
+- Resource IDs are opaque and stable for the daemon lifetime while the
+  resource remains identifiable. A path, device name, major/minor number, or
+  backend identifier alone is insufficient to disambiguate reuse or
+  collisions. Fail on ambiguity rather than selecting a different resource.
+  Resource IDs are not promised to survive a restart.
+- Report snapshot and read capabilities per resource, including supported
+  consistency guarantees and metadata features. Snapshot creation revalidates
+  the target and requested guarantees and fails if they cannot be provided.
+  Do not imply application or crash consistency that the backend cannot
+  establish.
+- LVM snapshots may supply block images. Btrfs subvolume and ZFS filesystem
+  snapshots require filesystem-oriented reads; their backing devices are not
+  equivalent snapshot images. All reads are bound to the selected snapshot,
+  never the live origin. Exhaustion, invalidation, and read failures fail the
+  operation.
+- The engine records snapshot ownership and backend identity durably, and
+  reconciles owned snapshots after restart so an authorized client can list
+  and explicitly delete them. Recovered snapshot IDs remain usable even
+  though resource IDs may change. Revalidate backend identity before reuse or
+  deletion; fail closed on ambiguity and never delete an unrecognized
+  snapshot. Do not automatically delete recovered snapshots. Interrupted
+  creation or deletion must be reconciled or reported for operator action;
+  neither an unverified adoption nor silent abandonment is success.
+
+### Filesystem reads and fidelity
+
+- Traverse a selected snapshot as directories and objects, with snapshot-scoped
+  opaque object IDs. File reads, object metadata, and directory pages must all
+  reference that same snapshot. Preserve names without lossy text conversion;
+  distinguish regular files, directories, symbolic links, hard links, and
+  other object types. Never follow symbolic links during traversal.
+- The default is a versioned strict metadata profile. It requires object type
+  and name, file contents and size, sparse ranges, hard-link relationships,
+  symlink targets, numeric owner and group, mode, access and modification
+  times, native ACLs, and extended attributes, including security-related
+  attributes. Report absence separately from unsupported or inaccessible
+  metadata. An unsupported object type, inaccessible required attribute, or
+  inability to establish sparse or link information fails the scan; it is not
+  silently skipped. Preserve native metadata without promising it can be
+  restored on a different platform or filesystem.
+- Clients may explicitly request a negotiated set of metadata features instead
+  of the strict default. The engine reports supported features and the
+  selected profile, and rejects unavailable requested features before
+  traversal where possible. Each successful result identifies what was
+  captured; inability to capture a selected feature for any object fails the
+  scan. A client is responsible for deciding whether its selected fidelity is
+  sufficient for its restore use case.
+- Traversal does not cross mount or nested dataset boundaries. Report boundary
+  entries explicitly so consumers can select those resources separately;
+  do not represent them as traversed contents. A scan is complete only for its
+  selected snapshot and declared boundaries, not for other datasets.
+- Directory pagination uses opaque cursors bound to the snapshot, directory,
+  and traversal parameters. Pages must cover entries without omissions or
+  duplicates; completion is explicit. Reject invalid or stale cursors and
+  fail if the snapshot or object is no longer valid. A partial page sequence,
+  failed stream, or inaccessible object is not a successful full scan.
+
+Until trustworthy CBT is available, a block-image full scan covers the entire
+snapshot byte range, treating unknown allocation as data. A filesystem full
+scan covers the selected snapshot under the rules above. Neither scan may
+fall back to a live source when a snapshot is unavailable.
+
+The exact protobuf shapes, profile version, capability identifiers, error
+details, and backend-specific feasibility remain to be specified and
+validated before implementation. In particular, interrupted-creation
+recovery must be demonstrated for each backend before it is advertised.
 
 ## Status
 
