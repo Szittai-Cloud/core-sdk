@@ -53,6 +53,52 @@ context. Event payload types remain owned by each versioned core API. The
 initial backup contract is intentionally alpha and will need transport and
 Windows integration tests before consumers rely on it.
 
+## Proposed Linux storage contract
+
+This section is a design proposal, not an implemented or finalized API. The
+existing `Volume` and `StreamBlocks` messages describe a block-addressed image;
+they cannot represent a ZFS filesystem dataset or a Btrfs subvolume as a raw
+snapshot device. Do not interpret discovery as a promise of snapshot or read
+support.
+
+- Add typed discovery for block volumes and filesystem datasets without
+  changing the meaning of the existing block RPCs. Discovery should cover
+  unmounted resources where the backend permits it and report incomplete
+  enumeration or probing errors rather than silently presenting a partial
+  inventory. The implementation must document its namespace, permissions,
+  supported backends, and exclusions.
+- Return opaque resource IDs stable for the daemon lifetime while the resource
+  remains identifiable. Backend IDs such as filesystem UUIDs or dataset GUIDs
+  need collision and device-reuse handling; a mount path, device name, or
+  major/minor number alone is not a sufficient identity. Detect ambiguity and
+  fail instead of selecting the wrong resource. IDs are not a promise of
+  persistence across daemon restarts or replacement resources.
+- Report snapshot and read capabilities per resource and reject unsupported
+  operations explicitly. Specify the requested consistency level and fail if
+  it cannot be provided. Discovery and capability information may change, so
+  snapshot creation must revalidate the target and its capabilities.
+- LVM snapshots can provide a block-image source when an eligible logical
+  volume and sufficient snapshot storage are available. Reads must use the
+  snapshot, not the live origin; exhaustion, invalidation, or read errors must
+  fail the operation. Snapshot creation, ownership, cleanup, and recovery after
+  interruption need a defined lifecycle before implementation.
+- Btrfs subvolume and ZFS filesystem snapshots require a separate
+  filesystem-oriented read contract. That contract must define snapshot-bound
+  traversal and data reads, object identity, metadata, sparse files, links,
+  mount boundaries, errors, and pagination before consumers rely on it.
+  Their backing devices must not be presented as equivalent snapshot images.
+- Until trustworthy CBT is available, a block-image full scan covers the
+  complete snapshot byte range; unknown allocation must be treated as data.
+  A filesystem full scan traverses the complete selected snapshot under the
+  filesystem read contract. Incomplete pages, stale identities, invalid
+  snapshots, and read failures must never be reported as a successful scan.
+  A fallback cannot run from a live source merely because snapshots are
+  unavailable.
+
+The precise discovery, snapshot, and filesystem-read messages, feature
+negotiation, and pagination semantics remain to be designed and versioned.
+No proposed behavior in this section extends the current protobuf contract.
+
 ## Status
 
 The protobuf contracts and Go bindings are available. IPC client helpers and
