@@ -50,20 +50,31 @@ message DeleteSnapshotResponse {}
 
 message GetChangedExtentsRequest {
   string volume_id = 1;
-  string generation_id = 2;
+  // The earlier snapshot whose state is the baseline. This and
+  // target_generation_id must identify snapshots of the same volume.
+  string base_generation_id = 2;
   uint64 start_offset = 3;
-  // Must be greater than zero. next_offset is the cursor for the next page.
+  // Must be greater than zero. next_offset is the byte-offset cursor for the
+  // next page; use it only when done is false.
   uint32 max_entries = 4;
+  // The target snapshot whose contents will be read. Returned extents are a
+  // conservative superset of ranges that may differ between the base and
+  // target snapshots; implementations must not omit changed ranges.
+  string target_generation_id = 5;
 }
 
 message GetChangedExtentsResponse {
+  // Sorted, non-overlapping byte ranges within the target snapshot.
   repeated Extent extents = 1;
+  // Byte-offset cursor for the next page when done is false.
   uint64 next_offset = 2;
   bool done = 3;
 }
 
 message Extent {
+  // Byte offset from the beginning of the volume.
   uint64 offset = 1;
+  // Positive length in bytes.
   uint64 length = 2;
 }
 

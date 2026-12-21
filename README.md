@@ -58,6 +58,30 @@ context. Event payload types remain owned by each versioned core API. The
 initial backup contract is intentionally alpha and will need transport and
 Windows integration tests before consumers rely on it.
 
+## Changed extents
+
+`GetChangedExtents` describes the difference between a base snapshot and a
+target snapshot of the same volume. Both generation IDs come from
+`CreateSnapshot`; the target is the snapshot whose blocks the consumer should
+read. Returned extents are sorted, non-overlapping byte ranges and may include
+unchanged bytes, but must not omit bytes that differ between the snapshots.
+Consumers must read the listed ranges from the target snapshot, never the live
+volume.
+
+The first snapshot has no known base and requires a full-volume scan. If either
+generation is unknown, stale, ambiguous, or the backend cannot prove complete
+change tracking, `GetChangedExtents` fails with `FAILED_PRECONDITION`; consumers
+must fall back to a full scan rather than treating an empty or partial result as
+complete. Change-tracking state may be volatile, so engines must apply this
+rule after restart or any loss of tracking continuity.
+
+Pagination is in byte offsets. `start_offset` is the minimum offset of extents
+in the page; when `done` is false, `next_offset` is a strictly greater cursor
+for the next request. Clients must use that cursor and keep the same volume,
+base generation, and target generation for every page. `max_entries` must be
+positive. An empty successful result means the two snapshots are identical in
+the tracked range, not that tracking was unavailable.
+
 ## Linux storage contract
 
 The semantics below are defined by the versioned protobuf API in

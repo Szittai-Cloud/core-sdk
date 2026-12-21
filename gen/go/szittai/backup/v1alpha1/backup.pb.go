@@ -422,14 +422,21 @@ func (*DeleteSnapshotResponse) Descriptor() ([]byte, []int) {
 }
 
 type GetChangedExtentsRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	VolumeId     string                 `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
-	GenerationId string                 `protobuf:"bytes,2,opt,name=generation_id,json=generationId,proto3" json:"generation_id,omitempty"`
-	StartOffset  uint64                 `protobuf:"varint,3,opt,name=start_offset,json=startOffset,proto3" json:"start_offset,omitempty"`
-	// Must be greater than zero. next_offset is the cursor for the next page.
-	MaxEntries    uint32 `protobuf:"varint,4,opt,name=max_entries,json=maxEntries,proto3" json:"max_entries,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	VolumeId string                 `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// The earlier snapshot whose state is the baseline. This and
+	// target_generation_id must identify snapshots of the same volume.
+	BaseGenerationId string `protobuf:"bytes,2,opt,name=base_generation_id,json=baseGenerationId,proto3" json:"base_generation_id,omitempty"`
+	StartOffset      uint64 `protobuf:"varint,3,opt,name=start_offset,json=startOffset,proto3" json:"start_offset,omitempty"`
+	// Must be greater than zero. next_offset is the byte-offset cursor for the
+	// next page; use it only when done is false.
+	MaxEntries uint32 `protobuf:"varint,4,opt,name=max_entries,json=maxEntries,proto3" json:"max_entries,omitempty"`
+	// The target snapshot whose contents will be read. Returned extents are a
+	// conservative superset of ranges that may differ between the base and
+	// target snapshots; implementations must not omit changed ranges.
+	TargetGenerationId string `protobuf:"bytes,5,opt,name=target_generation_id,json=targetGenerationId,proto3" json:"target_generation_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetChangedExtentsRequest) Reset() {
@@ -469,9 +476,9 @@ func (x *GetChangedExtentsRequest) GetVolumeId() string {
 	return ""
 }
 
-func (x *GetChangedExtentsRequest) GetGenerationId() string {
+func (x *GetChangedExtentsRequest) GetBaseGenerationId() string {
 	if x != nil {
-		return x.GenerationId
+		return x.BaseGenerationId
 	}
 	return ""
 }
@@ -490,11 +497,20 @@ func (x *GetChangedExtentsRequest) GetMaxEntries() uint32 {
 	return 0
 }
 
+func (x *GetChangedExtentsRequest) GetTargetGenerationId() string {
+	if x != nil {
+		return x.TargetGenerationId
+	}
+	return ""
+}
+
 type GetChangedExtentsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Extents       []*Extent              `protobuf:"bytes,1,rep,name=extents,proto3" json:"extents,omitempty"`
-	NextOffset    uint64                 `protobuf:"varint,2,opt,name=next_offset,json=nextOffset,proto3" json:"next_offset,omitempty"`
-	Done          bool                   `protobuf:"varint,3,opt,name=done,proto3" json:"done,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Sorted, non-overlapping byte ranges within the target snapshot.
+	Extents []*Extent `protobuf:"bytes,1,rep,name=extents,proto3" json:"extents,omitempty"`
+	// Byte-offset cursor for the next page when done is false.
+	NextOffset    uint64 `protobuf:"varint,2,opt,name=next_offset,json=nextOffset,proto3" json:"next_offset,omitempty"`
+	Done          bool   `protobuf:"varint,3,opt,name=done,proto3" json:"done,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -551,9 +567,11 @@ func (x *GetChangedExtentsResponse) GetDone() bool {
 }
 
 type Extent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Offset        uint64                 `protobuf:"varint,1,opt,name=offset,proto3" json:"offset,omitempty"`
-	Length        uint64                 `protobuf:"varint,2,opt,name=length,proto3" json:"length,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Byte offset from the beginning of the volume.
+	Offset uint64 `protobuf:"varint,1,opt,name=offset,proto3" json:"offset,omitempty"`
+	// Positive length in bytes.
+	Length        uint64 `protobuf:"varint,2,opt,name=length,proto3" json:"length,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1022,13 +1040,14 @@ const file_szittai_backup_v1alpha1_backup_proto_rawDesc = "" +
 	"\x15DeleteSnapshotRequest\x12\x1f\n" +
 	"\vsnapshot_id\x18\x01 \x01(\tR\n" +
 	"snapshotId\"\x18\n" +
-	"\x16DeleteSnapshotResponse\"\xa0\x01\n" +
+	"\x16DeleteSnapshotResponse\"\xdb\x01\n" +
 	"\x18GetChangedExtentsRequest\x12\x1b\n" +
-	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12#\n" +
-	"\rgeneration_id\x18\x02 \x01(\tR\fgenerationId\x12!\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12,\n" +
+	"\x12base_generation_id\x18\x02 \x01(\tR\x10baseGenerationId\x12!\n" +
 	"\fstart_offset\x18\x03 \x01(\x04R\vstartOffset\x12\x1f\n" +
 	"\vmax_entries\x18\x04 \x01(\rR\n" +
-	"maxEntries\"\x8b\x01\n" +
+	"maxEntries\x120\n" +
+	"\x14target_generation_id\x18\x05 \x01(\tR\x12targetGenerationId\"\x8b\x01\n" +
 	"\x19GetChangedExtentsResponse\x129\n" +
 	"\aextents\x18\x01 \x03(\v2\x1f.szittai.backup.v1alpha1.ExtentR\aextents\x12\x1f\n" +
 	"\vnext_offset\x18\x02 \x01(\x04R\n" +
