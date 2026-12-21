@@ -833,8 +833,15 @@ type CreateSnapshotRequest struct {
 	// UNSPECIFIED requests CONSISTENCY_GUARANTEE_NONE. Creation fails unless
 	// the backend can provide at least the requested guarantee.
 	MinimumConsistency ConsistencyGuarantee `protobuf:"varint,3,opt,name=minimum_consistency,json=minimumConsistency,proto3,enum=szittai.backup.linux.v1alpha1.ConsistencyGuarantee" json:"minimum_consistency,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Classic LVM snapshots require this positive COW capacity. The engine
+	// rounds allocation up to the volume group's physical-extent size; the
+	// allocated capacity is therefore at least cow_capacity_bytes and is
+	// never silently reduced below it. It must be omitted for backends that do
+	// not use caller-specified COW capacity. A zero value is invalid even though
+	// omission is represented by an unset optional field.
+	CowCapacityBytes *uint64 `protobuf:"varint,4,opt,name=cow_capacity_bytes,json=cowCapacityBytes,proto3,oneof" json:"cow_capacity_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CreateSnapshotRequest) Reset() {
@@ -886,6 +893,13 @@ func (x *CreateSnapshotRequest) GetMinimumConsistency() ConsistencyGuarantee {
 		return x.MinimumConsistency
 	}
 	return ConsistencyGuarantee_CONSISTENCY_GUARANTEE_UNSPECIFIED
+}
+
+func (x *CreateSnapshotRequest) GetCowCapacityBytes() uint64 {
+	if x != nil && x.CowCapacityBytes != nil {
+		return *x.CowCapacityBytes
+	}
+	return 0
 }
 
 type CreateSnapshotResponse struct {
@@ -2270,12 +2284,14 @@ const file_szittai_backup_linux_v1alpha1_storage_proto_rawDesc = "" +
 	"\x16consistency_guarantees\x18\x03 \x03(\x0e23.szittai.backup.linux.v1alpha1.ConsistencyGuaranteeR\x15consistencyGuarantees\"\xaa\x01\n" +
 	"\x0eReadCapability\x12;\n" +
 	"\x04mode\x18\x01 \x01(\x0e2'.szittai.backup.linux.v1alpha1.ReadModeR\x04mode\x12[\n" +
-	"\x11metadata_features\x18\x02 \x03(\x0e2..szittai.backup.linux.v1alpha1.MetadataFeatureR\x10metadataFeatures\"\xe4\x01\n" +
+	"\x11metadata_features\x18\x02 \x03(\x0e2..szittai.backup.linux.v1alpha1.MetadataFeatureR\x10metadataFeatures\"\xae\x02\n" +
 	"\x15CreateSnapshotRequest\x12\x1f\n" +
 	"\vresource_id\x18\x01 \x01(\tR\n" +
 	"resourceId\x12D\n" +
 	"\tread_mode\x18\x02 \x01(\x0e2'.szittai.backup.linux.v1alpha1.ReadModeR\breadMode\x12d\n" +
-	"\x13minimum_consistency\x18\x03 \x01(\x0e23.szittai.backup.linux.v1alpha1.ConsistencyGuaranteeR\x12minimumConsistency\"]\n" +
+	"\x13minimum_consistency\x18\x03 \x01(\x0e23.szittai.backup.linux.v1alpha1.ConsistencyGuaranteeR\x12minimumConsistency\x121\n" +
+	"\x12cow_capacity_bytes\x18\x04 \x01(\x04H\x00R\x10cowCapacityBytes\x88\x01\x01B\x15\n" +
+	"\x13_cow_capacity_bytes\"]\n" +
 	"\x16CreateSnapshotResponse\x12C\n" +
 	"\bsnapshot\x18\x01 \x01(\v2'.szittai.backup.linux.v1alpha1.SnapshotR\bsnapshot\"\x16\n" +
 	"\x14ListSnapshotsRequest\"^\n" +
@@ -2584,6 +2600,7 @@ func file_szittai_backup_linux_v1alpha1_storage_proto_init() {
 		return
 	}
 	file_szittai_backup_linux_v1alpha1_storage_proto_msgTypes[2].OneofWrappers = []any{}
+	file_szittai_backup_linux_v1alpha1_storage_proto_msgTypes[5].OneofWrappers = []any{}
 	file_szittai_backup_linux_v1alpha1_storage_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

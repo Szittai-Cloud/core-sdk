@@ -80,6 +80,11 @@ promise snapshot or read support.
   backend identifier alone is insufficient to disambiguate reuse or
   collisions. Fail on ambiguity rather than selecting a different resource.
   Resource IDs are not promised to survive a restart.
+- For classic LVM snapshots of linear volumes, `cow_capacity_bytes` is
+  required and must be greater than zero. The engine allocates at least the
+  requested capacity, rounded up to the volume group's physical-extent size,
+  and does not silently reduce it. The field must be omitted for backends that
+  do not use caller-specified COW capacity.
 - Report snapshot and read capabilities per resource, including supported
   consistency guarantees. Metadata feature capabilities belong to each
   filesystem read mode. Snapshot creation revalidates the target and requested

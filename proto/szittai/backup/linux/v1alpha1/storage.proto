@@ -78,6 +78,13 @@ message CreateSnapshotRequest {
   // UNSPECIFIED requests CONSISTENCY_GUARANTEE_NONE. Creation fails unless
   // the backend can provide at least the requested guarantee.
   ConsistencyGuarantee minimum_consistency = 3;
+  // Classic LVM snapshots require this positive COW capacity. The engine
+  // rounds allocation up to the volume group's physical-extent size; the
+  // allocated capacity is therefore at least cow_capacity_bytes and is
+  // never silently reduced below it. It must be omitted for backends that do
+  // not use caller-specified COW capacity. A zero value is invalid even though
+  // omission is represented by an unset optional field.
+  optional uint64 cow_capacity_bytes = 4;
 }
 
 message CreateSnapshotResponse {
